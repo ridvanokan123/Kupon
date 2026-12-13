@@ -1,0 +1,256 @@
+name: Kupon Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Android proje dosyalarini olustur
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p app/src/main/java/com/kupon/ai
+          mkdir -p app/src/main/assets
+
+          cat > settings.gradle <<'SETTINGS_EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'KuponAI'
+          include ':app'
+          SETTINGS_EOF
+
+          cat > build.gradle <<'ROOT_EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          ROOT_EOF
+
+          cat > gradle.properties <<'PROPS_EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          PROPS_EOF
+
+          cat > app/build.gradle <<'APP_EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.kupon.ai'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.kupon.ai'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          APP_EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'MANIFEST_EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="Kupon AI">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          MANIFEST_EOF
+
+          cat > app/src/main/java/com/kupon/ai/MainActivity.java <<'JAVA_EOF'
+          package com.kupon.ai;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.getSettings().setJavaScriptEnabled(true);
+                  webView.getSettings().setDomStorageEnabled(true);
+                  webView.loadUrl("file:///android_asset/index.html");
+                  setContentView(webView);
+              }
+          }
+          JAVA_EOF
+
+          cat > app/src/main/assets/index.html <<'HTML_EOF'
+          <!doctype html>
+          <html lang="tr">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="#101827">
+            <title>Kupon AI</title>
+            <style>
+              * { box-sizing: border-box; }
+              body { margin: 0; background: #0b1220; color: #eef3ff; font-family: Arial, sans-serif; }
+              header { padding: 24px 18px; background: linear-gradient(135deg,#172b4d,#101827); }
+              .tag { color: #7ee0b3; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; }
+              .brand { font-size: 30px; font-weight: 800; margin: 8px 0; }
+              .sub,.muted { color: #aab8ce; font-size: 13px; }
+              main { padding: 16px; max-width: 700px; margin: auto; }
+              .panel { background: #141f31; border: 1px solid #293a54; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+              h2 { font-size: 17px; margin: 0 0 12px; }
+              .tabs,.pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+              button,input { font: inherit; border: 0; border-radius: 10px; padding: 12px; background: #24344d; color: white; }
+              button { cursor: pointer; font-weight: bold; }
+              .active,.primary { background: #16a36a; }
+              .match { padding: 13px 0; border-top: 1px solid #293a54; }
+              .league { color: #91a4bf; font-size: 11px; margin-bottom: 7px; }
+              .teams { font-weight: bold; }
+              .pill { background: #24344d; border-radius: 8px; padding: 7px 9px; font-size: 12px; }
+              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+              .grid button { text-align: left; }
+              .full { width: 100%; margin-top: 10px; }
+              .result { line-height: 1.6; color: #d7e2f4; margin-top: 12px; }
+              .warning { color: #f0c878; font-size: 11px; line-height: 1.5; }
+            </style>
+          </head>
+          <body>
+            <header>
+              <div class="tag">FUTBOL • VERİ • ANALİZ</div>
+              <div class="brand">⚽ KUPON AI</div>
+              <div class="sub">Maçları incele, olasılıkları karşılaştır, kuponunu planla.</div>
+            </header>
+            <main>
+              <section class="panel">
+                <h2>Maç analiz merkezi</h2>
+                <div class="muted">Bu ilk sürümde örnek maçlar gösterilir. Canlı veri bağlantısı henüz yoktur.</div>
+                <div class="tabs">
+                  <button class="active" onclick="filterMatches('all',this)">Tümü</button>
+                  <button onclick="filterMatches('goal',this)">Gol</button>
+                  <button onclick="filterMatches('btts',this)">KG Var</button>
+                  <button onclick="filterMatches('result',this)">Maç sonucu</button>
+                </div>
+                <div class="match" data-type="goal">
+                  <div class="league">ÖRNEK LİG • 20:00</div>
+                  <div class="teams">Anadolu FK – Başkent SK</div>
+                  <div class="pills"><span class="pill">2.5 Üst %58</span><span class="pill">KG Var %54</span><span class="pill">1 %42</span></div>
+                </div>
+                <div class="match" data-type="btts">
+                  <div class="league">ÖRNEK LİG • 21:30</div>
+                  <div class="teams">Kuzeyspor – Sahilspor</div>
+                  <div class="pills"><span class="pill">2.5 Üst %61</span><span class="pill">KG Var %63</span><span class="pill">X %27</span></div>
+                </div>
+                <div class="match" data-type="result">
+                  <div class="league">ÖRNEK LİG • 22:00</div>
+                  <div class="teams">Yıldız FK – Şehirspor</div>
+                  <div class="pills"><span class="pill">1 %51</span><span class="pill">X %26</span><span class="pill">2 %23</span></div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <h2>Analiz araçları</h2>
+                <div class="grid">
+                  <button onclick="showAnalysis('İlk yarı / maç sonucu')">⏱ İlk yarı / maç</button>
+                  <button onclick="showAnalysis('Karşılıklı gol')">⚽ Karşılıklı gol</button>
+                  <button onclick="showAnalysis('2.5 gol alt / üst')">📊 2.5 Alt / Üst</button>
+                  <button onclick="showAnalysis('Korner')">🚩 Korner</button>
+                  <button onclick="showAnalysis('Skor tahmini')">🎯 Skor tahmini</button>
+                  <button onclick="showAnalysis('Kupon oluşturma')">🧾 Kupon oluştur</button>
+                </div>
+                <div id="analysis" class="result">Bir analiz başlığı seç. Gerçek tahminler için güncel maç verisi bağlantısı gereklidir.</div>
+              </section>
+
+              <section class="panel">
+                <h2>Kupon hesaplayıcı</h2>
+                <div class="muted">Oranları virgülle ayırarak gir. Örnek: 1.50, 1.80, 2.10</div>
+                <input id="stake" type="number" min="0" placeholder="Yatırım tutarı (TL)" value="100" style="width:100%;margin:10px 0">
+                <input id="odds" type="text" placeholder="Oranlar: 1.50, 1.80, 2.10" style="width:100%">
+                <button class="primary full" onclick="calculate()">Toplam oranı hesapla</button>
+                <div id="calc" class="result"></div>
+              </section>
+              <p class="warning">Uyarı: Maçlar ve yüzdeler örnektir; canlı istatistik veya kesin tahmin değildir. Bahis risk içerir.</p>
+            </main>
+            <script>
+              function filterMatches(type,button) {
+                document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+                button.classList.add('active');
+                document.querySelectorAll('.match').forEach(m => {
+                  m.style.display = type === 'all' || m.dataset.type === type ? 'block' : 'none';
+                });
+              }
+              function showAnalysis(type) {
+                document.getElementById('analysis').textContent = type + ': Bu bölümün gerçek analiz yapabilmesi için canlı fikstür ve takım istatistikleri bağlanmalıdır.';
+              }
+              function calculate() {
+                const stake = Number(document.getElementById('stake').value);
+                const raw = document.getElementById('odds').value.trim();
+                const values = raw.split(',').map(v => Number(v.trim()));
+                const output = document.getElementById('calc');
+                if (!Number.isFinite(stake) || stake <= 0 || !raw || values.some(v => !Number.isFinite(v) || v <= 1)) {
+                  output.textContent = 'Lütfen pozitif yatırım tutarı ve 1’den büyük geçerli oranlar gir.';
+                  return;
+                }
+                const total = values.reduce((a,b) => a*b, 1);
+                output.innerHTML = 'Toplam oran: <b>' + total.toFixed(2) + '</b><br>Teorik brüt dönüş: <b>' + (stake*total).toLocaleString('tr-TR',{maximumFractionDigits:2}) + ' TL</b>';
+              }
+            </script>
+          </body>
+          </html>
+          HTML_EOF
+
+      - name: APK dosyasini olustur
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: APK dosyasini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KuponAI-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
