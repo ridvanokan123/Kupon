@@ -1,6 +1,4 @@
-
 name: Kupon Android APK
-
 on:
   workflow_dispatch:
   push:
